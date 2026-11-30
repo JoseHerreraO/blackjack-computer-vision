@@ -237,3 +237,7 @@ data/calibration/**
 # Card dataset (rectified photos) and trained recognisers
 data/cards/
 data/models/
+
+# Second card recording (presentation room) and its rejected crops
+data/cards_sala/
+data/cards_sala_rejected/

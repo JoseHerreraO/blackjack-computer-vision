@@ -205,3 +205,59 @@ def test_hud_line_follows_the_mat_edge():
     assert line[0] == pytest.approx(700 + table.dealer_depth * 80)
     table_without_mat = Table(dealer_line=0.5)
     assert table_without_mat.boundary(720, 1280, 80)[0] == pytest.approx(640)
+
+
+# Cards lie on the mat (2026-11-30 test) -----------------------------------------------------------
+
+
+def _wood_and_mat(width=720, height=1100):
+    """Wooden table with the mat on its lower part."""
+    from synthetic_cards import MAT_BGR
+
+    image = np.full((height, width, 3), (90, 140, 190), np.uint8)
+    image[450:] = MAT_BGR
+    return image
+
+
+def _paste(image, centre, height=200, angle=0.0):
+    from synthetic_cards import paste_card, placed_corners
+
+    return paste_card(image, placed_corners(centre, height, angle_deg=angle))
+
+
+def test_white_rectangle_off_the_mat_is_not_a_card():
+    from blackjack_vision.detection_tracking.card_detector import (
+        CardDetector,
+        CardDetectorConfig,
+    )
+
+    image = _paste(_paste(_wood_and_mat(), (360, 800)), (360, 220))  # one on the mat, one off
+    result = CardDetector(CardDetectorConfig.for_glasses(foreshortening=1.0)).detect(image)
+    assert [round(card.center[1]) for card in result.cards] == [800]
+    assert len(result.off_mat) == 1  # the one on the wood (like a ceiling light)
+
+
+def test_card_on_a_screen_showing_the_dashboard_is_not_a_card():
+    from synthetic_cards import MAT_BGR
+
+    from blackjack_vision.detection_tracking.card_detector import (
+        CardDetector,
+        CardDetectorConfig,
+    )
+
+    image = _wood_and_mat()
+    image[60:380, 380:700] = (
+        MAT_BGR  # a laptop screen with the dashboard's felt, apart from the mat
+    )
+    image = _paste(_paste(image, (540, 220), height=150), (300, 800))
+    result = CardDetector(CardDetectorConfig.for_glasses(foreshortening=1.0)).detect(image)
+    assert [round(card.center[1]) for card in result.cards] == [800]
+
+
+def test_avi_recordings_use_mjpg():
+    import runpy
+
+    run = runpy.run_path(str(Path(__file__).parents[1] / "scripts" / "run.py"), run_name="run_cli")
+    fourcc = run["video_fourcc"]
+    assert fourcc(Path("outputs/demo.avi")) == cv2.VideoWriter_fourcc(*"MJPG")
+    assert fourcc(Path("outputs/demo.mp4")) == cv2.VideoWriter_fourcc(*"mp4v")

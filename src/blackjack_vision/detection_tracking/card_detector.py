@@ -70,7 +70,7 @@ from blackjack_vision.vision_classic.corners import (
     refine_corners,
     side_lengths,
 )
-from blackjack_vision.vision_classic.mat import MAT_HUE_RANGE, mat_mask
+from blackjack_vision.vision_classic.mat import MAT_HUE_RANGE, main_mat_mask, mat_mask
 from blackjack_vision.vision_classic.split_cards import SplitConfig, split_cluster
 
 CARD_ASPECT_RATIO = 88.0 / 63.0
@@ -129,6 +129,13 @@ class CardDetectorConfig:
             are split: hands, faces and objects off the table are skipped, which saves time and
             false cards. ``None`` splits every cluster.
         split_min_mat: See ``split_mat_hue``.
+        card_min_mat: When ``split_mat_hue`` is set, a card is kept only if at least this
+            fraction of a thin ring around it has the mat colour: cards lie on the mat. It drops
+            the white rectangles that are not cards (ceiling lights, a laptop screen showing the
+            dashboard, a sheet of paper; only the main piece of mat counts, see
+            :func:`~blackjack_vision.vision_classic.mat.main_mat_mask`), which looked like cards and were named on the
+            2026-11-30 test. The ring of a card touching another card is part card, so the bar is
+            low. ``None`` keeps every card.
         split_size_ratio: A card split from a cluster is kept only if its short side is within
             this factor of the single card found nearest to it in height in the same frame
             (cards at the same distance from the camera have the same size). It rejects strips
@@ -161,6 +168,7 @@ class CardDetectorConfig:
     split: SplitConfig = field(default_factory=SplitConfig)
     split_mat_hue: tuple[int, int] | None = None
     split_min_mat: float = 0.5
+    card_min_mat: float | None = 0.3
     split_size_ratio: float = 1.25
 
     def __post_init__(self) -> None:
@@ -270,6 +278,8 @@ class DetectionResult:
     mask: np.ndarray | None = None
     foreshortening: float = 1.0
     cut: list[np.ndarray] = field(default_factory=list)
+    off_mat: list[CardDetection] = field(default_factory=list)
+    """Card-shaped blobs dropped because they do not lie on the mat (see ``card_min_mat``)."""
 
 
 class CardDetector:
@@ -421,6 +431,22 @@ class CardDetector:
                     card = CardDetection(_portrait(corners, scale), contour, quad_area, True)
                     result.cards.append(card)
             result.clusters = kept
+        if config.card_min_mat is not None and config.split_mat_hue is not None and image.ndim == 3:
+            quads = np.zeros(mask.shape[:2], np.uint8)
+            for card in result.cards:
+                cv2.fillConvexPoly(quads, np.round(card.corners).astype(np.int32), 255)
+            quads = cv2.dilate(quads, np.ones((7, 7), np.uint8))  # close the gap at the card edge
+            mat = main_mat_mask(image, hue_range=config.split_mat_hue, cards=quads)
+            on_mat = [
+                card
+                for card in result.cards
+                if _mat_around(
+                    np.round(card.corners).astype(np.int32).reshape(-1, 1, 2), mat, width=8, gap=5
+                )
+                >= config.card_min_mat
+            ]
+            result.off_mat = [card for card in result.cards if card not in on_mat]
+            result.cards = on_mat
         result.cards.sort(key=lambda card: (card.center[0], card.center[1]))
         return result
 
@@ -623,15 +649,23 @@ def _short(corners: np.ndarray, scale: float) -> float:
     return float(min(sides))
 
 
-def _mat_around(contour: np.ndarray, mat: np.ndarray, width: int = 6) -> float:
-    """Fraction of a ring ``width`` pixels wide around the blob that is mat."""
+def _mat_around(contour: np.ndarray, mat: np.ndarray, width: int = 6, gap: int = 0) -> float:
+    """Fraction of a ring around the blob that is mat.
+
+    The ring starts ``gap`` pixels away from the blob (skipping its blurred edge and shadow) and is
+    ``width`` pixels wide. Pixels outside the image do not count.
+    """
+    outer = gap + width
     x, y, w, h = cv2.boundingRect(contour)
-    x0, y0 = max(x - width, 0), max(y - width, 0)
-    x1, y1 = min(x + w + width, mat.shape[1]), min(y + h + width, mat.shape[0])
+    x0, y0 = max(x - outer, 0), max(y - outer, 0)
+    x1, y1 = min(x + w + outer, mat.shape[1]), min(y + h + outer, mat.shape[0])
     blob = np.zeros((y1 - y0, x1 - x0), np.uint8)
     cv2.drawContours(blob, [contour - np.array([x0, y0], np.int32)], -1, 255, -1)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2 * width + 1, 2 * width + 1))
-    ring = cv2.dilate(blob, kernel) & ~blob
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2 * outer + 1, 2 * outer + 1))
+    inner = blob
+    if gap > 0:
+        inner = cv2.dilate(blob, cv2.getStructuringElement(cv2.MORPH_RECT, (2 * gap + 1,) * 2))
+    ring = cv2.dilate(blob, kernel) & ~inner
     total = np.count_nonzero(ring)
     return float(np.count_nonzero(ring & mat[y0:y1, x0:x1])) / total if total else 0.0
 

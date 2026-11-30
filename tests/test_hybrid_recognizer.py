@@ -64,10 +64,25 @@ def test_no_embedding_card_uses_the_classic_suit():
 
 
 def test_weak_embedding_match_uses_the_classic_suit():
+    recognizer = HybridRecognizer(
+        FakeClassic(Rank.TWO, Suit.DIAMONDS, 0.8),
+        FakeEmbedding("two_of_hearts", 0.2),
+        min_similarity=0.0,
+    )
+    assert recognizer.recognise(IMAGE).card == Card(Rank.TWO, Suit.DIAMONDS)
+
+
+def test_crop_the_embedding_does_not_know_is_not_named():
+    # A ceiling light on the 2026-11-30 test: the classical rank is sure it is a 2, but nothing in
+    # the embedding database looks like it (similarity 0.42-0.45; real cards are 0.71 and above).
     out = hybrid(
-        FakeClassic(Rank.TWO, Suit.DIAMONDS, 0.8), FakeEmbedding("two_of_hearts", 0.2)
+        FakeClassic(Rank.TWO, Suit.SPADES, 0.9), FakeEmbedding("two_of_spades", 0.44)
     ).recognise(IMAGE)
-    assert out.card == Card(Rank.TWO, Suit.DIAMONDS)
+    assert out.card is None
+    sure = hybrid(
+        FakeClassic(Rank.TWO, Suit.SPADES, 0.9), FakeEmbedding("two_of_spades", 0.8)
+    ).recognise(IMAGE)
+    assert sure.card == Card(Rank.TWO, Suit.SPADES)
 
 
 def test_load_recognizer_checks_kind_and_model(tmp_path):
