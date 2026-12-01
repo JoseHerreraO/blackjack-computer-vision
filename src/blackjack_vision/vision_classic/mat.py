@@ -35,6 +35,39 @@ def mat_mask(
     return cv2.inRange(hsv, low, high)
 
 
+def main_mat_mask(
+    image: np.ndarray,
+    hue_range: tuple[int, int] = MAT_HUE_RANGE,
+    cards: np.ndarray | None = None,
+) -> np.ndarray:
+    """Mask (0/255) of the mat itself: the largest connected piece of mat colour.
+
+    Other pieces with the mat's hue are not the table: a blue jumper, or a laptop screen showing
+    the dashboard, whose felt is drawn in the mat's colour (on the 2026-11-30 test a card on that
+    screen was dealt to the dealer).
+
+    ``cards`` (a mask of the detected cards) joins the mat with the cards lying on it before the
+    pieces are counted: a card near the image border can cut a corner of the mat off the rest, and
+    that corner is still the mat. The screen stays apart, separated from the mat by the laptop.
+    """
+    mask = mat_mask(image, hue_range=hue_range)
+    joined = mask if cards is None else cv2.bitwise_or(mask, cards)
+    small = cv2.resize(joined, None, fx=0.25, fy=0.25, interpolation=cv2.INTER_NEAREST)
+    small = cv2.morphologyEx(small, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    count, labels, stats, _ = cv2.connectedComponentsWithStats(small, connectivity=4)
+    if count <= 1:
+        return np.zeros_like(mask)
+    largest = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+    keep = cv2.resize(
+        (labels == largest).astype(np.uint8),
+        (mask.shape[1], mask.shape[0]),
+        interpolation=cv2.INTER_NEAREST,
+    )
+    # Grow it a little so the ring next to the piece's ragged edge still counts.
+    keep = cv2.dilate(keep, np.ones((9, 9), np.uint8))
+    return mask & (keep * 255)
+
+
 def mat_fraction(image: np.ndarray, **kwargs) -> float:
     """Fraction of the image covered by the mat colour, in ``[0, 1]``."""
     return float(np.count_nonzero(mat_mask(image, **kwargs))) / (image.shape[0] * image.shape[1])

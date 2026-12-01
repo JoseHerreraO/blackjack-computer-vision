@@ -20,6 +20,12 @@ Fallbacks: when the classical rank is unsure (``rank_confidence`` below its thre
 embedding match is good, the embedding rank is used. When the embedding has no usable card (a
 joker, or a match below ``min_suit_similarity``), the classical suit is used. The card is unknown
 when neither recogniser can give a rank, and then the pipeline tries again with fresher crops.
+
+The card is also unknown when the embedding match is below ``min_similarity`` (0.6): the crop is
+not a card face the model knows. The classical rank is confident on anything white (on the
+2026-11-30 test the ceiling lights were named 2♠, 2♣ and 2♥ at similarity 0.42-0.45, and a J♠
+seen again was named Q♦ at 0.52), while on the 2,600 crops of the presentation room recording
+every correct reading was at 0.71 or above.
 """
 
 from __future__ import annotations
@@ -80,6 +86,7 @@ class HybridRecognizer:
         min_rank_confidence: float | None = None,
         min_embedding_rank_similarity: float = 0.70,
         min_suit_similarity: float = 0.30,
+        min_similarity: float = 0.60,
     ) -> None:
         self.classic = classic
         self.embedding = embedding
@@ -88,6 +95,7 @@ class HybridRecognizer:
         )
         self.min_embedding_rank_similarity = min_embedding_rank_similarity
         self.min_suit_similarity = min_suit_similarity
+        self.min_similarity = min_similarity
 
     def recognise(self, card_image: np.ndarray) -> HybridRecognition:
         """Name one rectified card."""
@@ -110,6 +118,8 @@ class HybridRecognizer:
             suit, suit_source = prediction.suit, "classic"
 
         card = Card(rank, suit) if rank is not None and suit is not None else None
+        if match.similarity < self.min_similarity:
+            card = None  # not a card face the embedding knows: do not trust the classic rank
         return HybridRecognition(
             card=card,
             similarity=float(match.similarity),

@@ -15,7 +15,7 @@ Examples::
     python scripts/run.py --source bridge --recognizer embedding --no-lock
     python scripts/run.py --source bridge --model data/models/recognizer.joblib --web --no-window
     python scripts/run.py --source data/samples/<folder> --fps 15 --no-lock --recognizer embedding \
-        --no-window --save outputs/demo.mp4
+        --no-window --save outputs/demo.avi
 
 With ``--source bridge`` the iOS app connects to this PC and the advice is spoken by the iPhone
 through the glasses. With other sources it is only logged.
@@ -99,7 +99,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--dealer-line", type=float, default=0.5, help="dealer/player split, fraction of height"
     )
     parser.add_argument("--no-voice", action="store_true", help="do not send advice to the glasses")
-    parser.add_argument("--save", type=Path, help="write the annotated video to this file")
+    parser.add_argument(
+        "--save",
+        type=Path,
+        help="write the annotated video to this file (.avi recommended: it survives a crash)",
+    )
     parser.add_argument("--snapshots", type=Path, default=Path("outputs/run"))
     parser.add_argument("--no-window", action="store_true", help="run without a preview window")
     parser.add_argument(
@@ -191,6 +195,16 @@ def lock_text(system: SecuritySystem) -> str:
     if decoder.unlocked:
         return "UNLOCKED"
     return "LOCKED  " + "#" * decoder.progress + "." * (len(decoder.secret) - decoder.progress)
+
+
+def video_fourcc(path: Path) -> int:
+    """MJPG for ``.avi``, which stays playable if the program dies; mp4v otherwise.
+
+    An MP4 is only playable once its index is written when the file is closed. If the program is
+    killed (the terminal closed, a hang), the whole recording is lost; it happened in four of the
+    tests. An AVI with MJPG keeps every frame written so far.
+    """
+    return cv2.VideoWriter_fourcc(*("MJPG" if path.suffix.lower() == ".avi" else "mp4v"))
 
 
 CLEAR_AFTER_UNLOCK = 10
@@ -350,7 +364,7 @@ def main(argv: list[str] | None = None) -> int:
                             rate = source.fps or 15.0
                             size = (hud.shape[1], hud.shape[0])
                             writer = cv2.VideoWriter(
-                                str(args.save), cv2.VideoWriter_fourcc(*"mp4v"), rate, size
+                                str(args.save), video_fourcc(args.save), rate, size
                             )
                         writer.write(hud)
 
@@ -380,12 +394,13 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         logger.info("Stopped (Ctrl+C)")
     finally:
-        if dashboard is not None:
-            dashboard.close()
-        # Also on Ctrl+C: an MP4 that is not closed has no index and cannot be played.
+        # First of all, also on Ctrl+C: an MP4 that is not closed has no index and cannot be
+        # played, so nothing that may block or be interrupted (the dashboard) goes before it.
         if writer is not None:
             writer.release()
             logger.info("Video saved to %s", args.save)
+        if dashboard is not None:
+            dashboard.close()
         cv2.destroyAllWindows()
     logger.info(
         "Rounds: %d  %s", table.rounds_played + 1, table.shoe.summary() if table.shoe else ""

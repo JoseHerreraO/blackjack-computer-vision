@@ -70,7 +70,7 @@ from blackjack_vision.vision_classic.corners import (
     refine_corners,
     side_lengths,
 )
-from blackjack_vision.vision_classic.mat import MAT_HUE_RANGE, mat_mask
+from blackjack_vision.vision_classic.mat import MAT_HUE_RANGE, main_mat_mask, mat_mask
 from blackjack_vision.vision_classic.split_cards import SplitConfig, split_cluster
 
 CARD_ASPECT_RATIO = 88.0 / 63.0
@@ -129,6 +129,13 @@ class CardDetectorConfig:
             are split: hands, faces and objects off the table are skipped, which saves time and
             false cards. ``None`` splits every cluster.
         split_min_mat: See ``split_mat_hue``.
+        card_min_mat: When ``split_mat_hue`` is set, a card is kept only if at least this
+            fraction of a thin ring around it has the mat colour: cards lie on the mat. It drops
+            the white rectangles that are not cards (ceiling lights, a laptop screen showing the
+            dashboard, a sheet of paper; only the main piece of mat counts, see
+            :func:`~blackjack_vision.vision_classic.mat.main_mat_mask`), which looked like cards and were named on the
+            2026-11-30 test. The ring of a card touching another card is part card, so the bar is
+            low. ``None`` keeps every card.
         split_size_ratio: A card split from a cluster is kept only if its short side is within
             this factor of the single card found nearest to it in height in the same frame
             (cards at the same distance from the camera have the same size). It rejects strips
@@ -161,6 +168,7 @@ class CardDetectorConfig:
     split: SplitConfig = field(default_factory=SplitConfig)
     split_mat_hue: tuple[int, int] | None = None
     split_min_mat: float = 0.5
+    card_min_mat: float | None = 0.3
     split_size_ratio: float = 1.25
 
     def __post_init__(self) -> None:
@@ -270,6 +278,8 @@ class DetectionResult:
     mask: np.ndarray | None = None
     foreshortening: float = 1.0
     cut: list[np.ndarray] = field(default_factory=list)
+    off_mat: list[CardDetection] = field(default_factory=list)
+    """Card-shaped blobs dropped because they do not lie on the mat (see ``card_min_mat``)."""
 
 
 class CardDetector:
@@ -366,8 +376,16 @@ class CardDetector:
         for corners, contour, area in candidates:
             corrected = _stretch(corners, 1.0 / scale)
             if not low <= aspect_ratio(corrected) <= high:
-                result.clusters.append(contour)
-                quad_blobs.append(contour)
+                # The scale of the frame does not fit this card. A card that looks taller than
+                # wide is still a card when one scale only explains it (seen from above: the
+                # glasses looking down at a lone ace, or a card near the camera, which looks
+                # less squashed than the far ones). Its own scale also orders its corners.
+                own = estimate_from_few([corners], config.foreshortening_range, (low, high))
+                if own is None:
+                    result.clusters.append(contour)
+                    quad_blobs.append(contour)
+                    continue
+                result.cards.append(CardDetection(_portrait(corners, own), contour, area))
                 continue
             result.cards.append(CardDetection(_portrait(corners, scale), contour, area))
 
@@ -413,6 +431,22 @@ class CardDetector:
                     card = CardDetection(_portrait(corners, scale), contour, quad_area, True)
                     result.cards.append(card)
             result.clusters = kept
+        if config.card_min_mat is not None and config.split_mat_hue is not None and image.ndim == 3:
+            quads = np.zeros(mask.shape[:2], np.uint8)
+            for card in result.cards:
+                cv2.fillConvexPoly(quads, np.round(card.corners).astype(np.int32), 255)
+            quads = cv2.dilate(quads, np.ones((7, 7), np.uint8))  # close the gap at the card edge
+            mat = main_mat_mask(image, hue_range=config.split_mat_hue, cards=quads)
+            on_mat = [
+                card
+                for card in result.cards
+                if _mat_around(
+                    np.round(card.corners).astype(np.int32).reshape(-1, 1, 2), mat, width=8, gap=5
+                )
+                >= config.card_min_mat
+            ]
+            result.off_mat = [card for card in result.cards if card not in on_mat]
+            result.cards = on_mat
         result.cards.sort(key=lambda card: (card.center[0], card.center[1]))
         return result
 
@@ -507,6 +541,55 @@ def _portrait(corners: np.ndarray, scale: float) -> np.ndarray:
     return _stretch(order_corners(_stretch(corners, 1.0 / scale)), scale).astype(np.float32)
 
 
+def estimate_from_few(
+    quads: list[np.ndarray],
+    search_range: tuple[float, float] = (0.4, 1.0),
+    candidate_aspect_range: tuple[float, float] = (1.0, 3.2),
+    steps: int = 121,
+    tolerance: float = 0.05,
+    min_scale: float = 0.78,
+) -> float | None:
+    """Vertical scale of the table from a few cards, when only one value explains them all.
+
+    A card lying upright looks ``88 c`` tall and ``63`` wide; lying sideways, ``88`` wide and
+    ``63 c`` tall. A card that looks wider than tall fits both (upright with a small ``c``, or
+    sideways), so it says nothing. A card that looks taller than wide can only be upright with
+    ``c = (h / w) * 63 / 88`` above about 0.72: the camera looks at the table from above. This is
+    what was missing with the glasses looking down at a single card (the lock shows the aces one at
+    a time): the detector kept the default 0.5 and threw the card away as too long. The detector
+    uses it per card, for the cards the scale of the frame does not explain, and never to move the
+    scale of the frame: with the glasses the near cards look less squashed than the far ones.
+
+    Returns the scale when the error curve of every quad has a single minimum below
+    ``tolerance`` in ``search_range``, they agree and it is at least ``min_scale``, otherwise
+    ``None``. The lower bound keeps out a square (a square is an upright card at ``c = 0.72``) and
+    a lone card lying sideways, whose only solution is a small ``c`` that the default already
+    covers: only the "seen from above" case, which the default cannot explain, moves the scale.
+    """
+    low, high = candidate_aspect_range
+    usable = [quad for quad in quads if low <= aspect_ratio(quad) <= high]
+    if not usable:
+        return None
+    scales = np.linspace(search_range[0], search_range[1], steps)
+    solutions = []
+    for quad in usable:
+        errors = np.array(
+            [abs(np.log(aspect_ratio(_stretch(quad, 1.0 / c)) / CARD_ASPECT_RATIO)) for c in scales]
+        )
+        good = errors < tolerance
+        if not good.any():
+            return None
+        # Separate runs of good scales are separate explanations (upright or sideways).
+        runs = np.flatnonzero(np.diff(good.astype(int)) == 1).size + int(good[0])
+        if runs != 1:
+            return None
+        solutions.append(float(scales[np.argmin(np.where(good, errors, np.inf))]))
+    if max(solutions) - min(solutions) > 0.1:
+        return None
+    scale = float(np.median(solutions))
+    return scale if scale >= min_scale else None
+
+
 def _stretch(corners: np.ndarray, factor: float) -> np.ndarray:
     """Scale the y coordinate of a quadrilateral by ``factor``."""
     stretched = np.asarray(corners, dtype=np.float64).reshape(-1, 2).copy()
@@ -566,15 +649,23 @@ def _short(corners: np.ndarray, scale: float) -> float:
     return float(min(sides))
 
 
-def _mat_around(contour: np.ndarray, mat: np.ndarray, width: int = 6) -> float:
-    """Fraction of a ring ``width`` pixels wide around the blob that is mat."""
+def _mat_around(contour: np.ndarray, mat: np.ndarray, width: int = 6, gap: int = 0) -> float:
+    """Fraction of a ring around the blob that is mat.
+
+    The ring starts ``gap`` pixels away from the blob (skipping its blurred edge and shadow) and is
+    ``width`` pixels wide. Pixels outside the image do not count.
+    """
+    outer = gap + width
     x, y, w, h = cv2.boundingRect(contour)
-    x0, y0 = max(x - width, 0), max(y - width, 0)
-    x1, y1 = min(x + w + width, mat.shape[1]), min(y + h + width, mat.shape[0])
+    x0, y0 = max(x - outer, 0), max(y - outer, 0)
+    x1, y1 = min(x + w + outer, mat.shape[1]), min(y + h + outer, mat.shape[0])
     blob = np.zeros((y1 - y0, x1 - x0), np.uint8)
     cv2.drawContours(blob, [contour - np.array([x0, y0], np.int32)], -1, 255, -1)
-    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2 * width + 1, 2 * width + 1))
-    ring = cv2.dilate(blob, kernel) & ~blob
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (2 * outer + 1, 2 * outer + 1))
+    inner = blob
+    if gap > 0:
+        inner = cv2.dilate(blob, cv2.getStructuringElement(cv2.MORPH_RECT, (2 * gap + 1,) * 2))
+    ring = cv2.dilate(blob, kernel) & ~inner
     total = np.count_nonzero(ring)
     return float(np.count_nonzero(ring & mat[y0:y1, x0:x1])) / total if total else 0.0
 

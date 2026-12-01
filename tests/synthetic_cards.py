@@ -7,7 +7,7 @@ import numpy as np
 
 CARD_TEXTURE_SIZE = (252, 352)  # 63 x 88 mm at 4 px/mm
 CORNER_RADIUS_PX = 12  # 3 mm
-MAT_BGR = (40, 110, 45)
+MAT_BGR = (150, 140, 20)  # teal, like our mat (hue ~88, inside MAT_HUE_RANGE)
 MARK_BGR = (0, 0, 220)
 
 
