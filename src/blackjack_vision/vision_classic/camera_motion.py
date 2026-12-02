@@ -63,7 +63,6 @@ class CameraMotion:
         self.config = config or CameraMotionConfig()
         self._previous: np.ndarray | None = None
         self._scale = 1.0
-        self.last_inliers = 0
 
     def reset(self) -> None:
         self._previous = None
@@ -78,7 +77,6 @@ class CameraMotion:
         small = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         previous, previous_scale = self._previous, self._scale
         self._previous, self._scale = small, scale
-        self.last_inliers = 0
         if previous is None or previous.shape != small.shape or previous_scale != scale:
             return None
 
@@ -101,7 +99,6 @@ class CameraMotion:
         )
         if transform is None or inliers is None or int(inliers.sum()) < config.min_inliers:
             return None
-        self.last_inliers = int(inliers.sum())
         # Back to full-resolution pixels: x_full = x_small / s, so only the translation changes.
         transform = transform.astype(np.float64)
         transform[:, 2] /= scale
@@ -112,8 +109,3 @@ def apply_motion(transform: np.ndarray, points: np.ndarray) -> np.ndarray:
     """Move ``(N, 2)`` points with a ``2 x 3`` transform."""
     points = np.asarray(points, np.float64).reshape(-1, 2)
     return points @ transform[:, :2].T + transform[:, 2]
-
-
-def motion_scale(transform: np.ndarray) -> float:
-    """Uniform scale of a similarity transform (``1`` = no zoom)."""
-    return float(np.sqrt(abs(np.linalg.det(transform[:, :2]))))

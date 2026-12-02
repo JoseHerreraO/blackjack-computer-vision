@@ -3,7 +3,7 @@
 The files come from ``irfanhossainsust/playing-card-detector`` on Hugging Face (AGPL-3.0),
 pinned to one commit, and every file is checked against its SHA-256. The ``.pt`` files are
 pickles that run code when PyTorch loads them, so anything that does not match is deleted.
-Only the recognizer is used. The repo's YOLO card detector is downloaded too, for comparison.
+Only the recognizer is downloaded, the repo's YOLO card detector is not used.
 
     python scripts/download_card_recognizer.py
 """
@@ -20,7 +20,6 @@ REPO = "irfanhossainsust/playing-card-detector"
 REVISION = "8d32fa35a3dd61696c7316ee157858dbf2ef8714"  # checked on 2026-11-18
 FILES = {
     "models/card_embedder.pt": "3941abdef05ba32526c212d93b240505e12c31faf431202be512112a0fb77cf2",
-    "models/card_detector.pt": "6a3357e0899e74ed8f3da2c3a56b8733f2790dba3920b4af81adef58261d57eb",
     "card_database/embeddings/card_embeddings.faiss": (
         "458be5cfffed34871d1d2b8566d9e67deeec5fa10f5e3fe0dbed882fdb4558e3"
     ),

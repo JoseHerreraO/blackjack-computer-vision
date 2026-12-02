@@ -14,20 +14,16 @@
   (:mod:`blackjack_vision.vision_classic.suit_templates`) picks one of the two suits of that
   colour. In a bag of words the small symbol is diluted among the pips, which confuses spades
   with clubs and hearts with diamonds.
-
-A single frame can still be wrong (blur, glare), so per-card predictions are meant to be smoothed
-over time with :class:`TemporalVoter` once the tracker assigns stable IDs.
 """
 
 from __future__ import annotations
 
 import logging
-from collections import Counter, deque
-from collections.abc import Hashable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
-from typing import Any, Generic, TypeVar
+from typing import Any
 
 import cv2
 import joblib
@@ -71,8 +67,6 @@ MIN_RANK_CONFIDENCE = 0.4
 reports the card as unknown. On the synthetic cards every wrong rank stayed below 0.32."""
 MIN_SUIT_MARGIN = 0.02
 """NCC score gap between the two best suits below which the suit is considered unsure."""
-
-T = TypeVar("T", bound=Hashable)
 
 
 @dataclass(frozen=True)
@@ -544,41 +538,6 @@ def load_dataset(folder: str | Path) -> tuple[list[np.ndarray], list[Card], list
     if not images:
         raise FileNotFoundError(f"No card images in {folder}/<CODE>/")
     return images, cards, paths
-
-
-class TemporalVoter(Generic[T]):
-    """Majority vote of the last ``window`` predictions of every tracked object.
-
-    Example::
-
-        voter = TemporalVoter(window=15)
-        label, agreement = voter.add(track_id, prediction.card)
-    """
-
-    def __init__(self, window: int = 15) -> None:
-        if window < 1:
-            raise ValueError("window must be at least 1")
-        self.window = window
-        self._history: dict[Hashable, deque[T]] = {}
-
-    def add(self, key: Hashable, label: T) -> tuple[T, float]:
-        """Record a prediction and return the current vote."""
-        history = self._history.setdefault(key, deque(maxlen=self.window))
-        history.append(label)
-        label, count = Counter(history).most_common(1)[0]
-        return label, count / len(history)
-
-    def vote(self, key: Hashable) -> tuple[T, float] | None:
-        """Most frequent label and the fraction of votes it got, or ``None`` if unseen."""
-        history = self._history.get(key)
-        if not history:
-            return None
-        label, count = Counter(history).most_common(1)[0]
-        return label, count / len(history)
-
-    def forget(self, key: Hashable) -> None:
-        """Drop the history of an object that left the scene."""
-        self._history.pop(key, None)
 
 
 def _best(scores: np.ndarray) -> tuple[int, float]:

@@ -1,6 +1,6 @@
 """Multi-card tracker: one Kalman filter per card and Hungarian matching on IoU.
 
-YOLO detects cards frame by frame and has no memory, so the same card would be counted again on
+The detector finds cards frame by frame and has no memory, so the same card would be counted again on
 every frame and a single misread would change its label. The tracker gives every card a stable
 ID across frames:
 
@@ -12,8 +12,8 @@ ID across frames:
 2. Predicted boxes and new detections are matched with the Hungarian algorithm
    (``scipy.optimize.linear_sum_assignment``) on ``1 - IoU``. What is left is matched a second
    time by label and centre distance, so a card keeps its ID when a head turn moves it further
-   than its own size between two detections (the glasses are on the head and YOLO runs at only
-   a few fps on a CPU), instead of being counted again.
+   than its own size between two detections (the glasses are on the head and the frame rate is
+   low on a CPU), instead of being counted again.
 3. Matched tracks are corrected with their detection. Unmatched detections start new tracks and
    tracks that stay unmatched for ``max_missed`` frames are dropped, so a card hidden for a
    moment by a hand keeps its ID when it shows up again.
@@ -22,8 +22,6 @@ ID across frames:
 
 A track is *confirmed* after ``min_hits`` detections. :meth:`CardTracker.update` reports the
 tracks confirmed in that frame, which is the moment to count a card once (Hi-Lo).
-
-If this tracker falls short, ByteTrack (built into Ultralytics) is the fallback.
 """
 
 from __future__ import annotations
@@ -36,7 +34,7 @@ import cv2
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from blackjack_vision.detection_tracking.yolo_detector import Detection, box_iou
+from blackjack_vision.detection_tracking.detection import Detection, box_iou
 
 
 def _to_measurement(box: np.ndarray) -> np.ndarray:

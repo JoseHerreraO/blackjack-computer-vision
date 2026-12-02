@@ -9,7 +9,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-pip install -e ".[yolo]"                     # makes blackjack_vision importable and adds PyTorch
+pip install -e ".[dl]"                       # makes blackjack_vision importable and adds PyTorch
 python scripts/download_card_recognizer.py   # embedding recogniser, pinned and SHA-256 checked
 ```
 

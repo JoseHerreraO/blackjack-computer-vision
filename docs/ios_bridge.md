@@ -89,8 +89,8 @@ On the PC, start a receiver first:
 ```bash
 # Test receiver: shows the video, prints HELLO/LOG, s = save frame, r = record, q = quit
 python mobile/ios/tools/pc_receiver.py            # --every 5 keeps 1 frame out of 5
-# Or the pipeline source (see docs/card_detection.md once merged)
-python scripts/detect_cards.py --source bridge
+# Or the whole assistant
+python scripts/run.py --source bridge
 ```
 
 `pc_receiver.py` prints every address of the PC and saves frames, untouched, to

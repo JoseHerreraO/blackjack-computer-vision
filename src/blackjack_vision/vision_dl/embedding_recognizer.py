@@ -154,7 +154,7 @@ class EmbeddingRecognizer:
             from torchvision.models import efficientnet_b0
         except ImportError as error:  # pragma: no cover - depends on the environment
             raise ImportError(
-                'EmbeddingRecognizer needs PyTorch and torchvision: pip install -e ".[yolo]"'
+                'EmbeddingRecognizer needs PyTorch and torchvision: pip install -e ".[dl]"'
             ) from error
 
         # The checkpoint stores the architecture name, the embedding size and a state dict.
