@@ -77,9 +77,6 @@ about 20 ms per card and 25–30 s of training. The only rank errors are among J
 synthetic faces differ only in a letter; real face cards differ much more. These numbers only
 show that the pipeline works: the accuracy that counts is the one measured on our own photos.
 
-In the live assistant a card does not need to be recognised in every frame: predictions of the
-same tracked card are combined with `TemporalVoter` (majority over the last N frames).
-
 ## 4. Recogniser study for the report
 
 `scripts/study_recognition.py` runs the experiments of the Results section on one train folder

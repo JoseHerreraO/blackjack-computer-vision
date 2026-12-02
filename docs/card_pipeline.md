@@ -45,7 +45,7 @@ card), so the loop keeps up with the 15 fps stream. Each card is recognised **on
 ## Setup
 
 ```bash
-pip install -e ".[yolo]"                  # PyTorch + torchvision (see pyproject.toml for CPU)
+pip install -e ".[dl]"                    # PyTorch + torchvision (see pyproject.toml for CPU)
 python scripts/download_card_recognizer.py  # pinned commit, every file checked by SHA-256
 ```
 

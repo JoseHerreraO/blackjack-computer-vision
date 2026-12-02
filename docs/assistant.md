@@ -25,8 +25,8 @@ Keys: `q` quit, space pause, `r` new round, `n` new shoe (count to 0), `l` lock 
 2. **Unlocked**: `CardPipeline` (#23) detects, tracks and recognises each card once.
    `blackjack/table.py` deals every newly recognised card to the dealer or the player by its zone,
    and `Round` (#20) follows the round and gives the basic-strategy advice.
-3. **Feedback**: the advice is spoken through the glasses when it changes ("Pide carta",
-   "Plántate"...), and so is the result when the round ends ("Ganas", "Pierdes"...). The count goes
+3. **Feedback**: the advice is spoken through the glasses when it changes or the player gets a new card ("Hit",
+   "Stand"...), and so is the result when the round ends ("You win", "You lose"...). The count goes
    to the app as a `status` line. With sources other than the bridge everything is only logged.
 4. **HUD** (`ui/hud.py`): FPS (always on), lock state, the dashed line between the zones, every
    card in its zone colour (`?` until named, `HOLE` for the dealer's face-down card), both hands
@@ -81,7 +81,7 @@ example to watch it from a phone); the page cannot stop the assistant or read th
   first recording the 2♠ and the J♥ touched and were lost together. Splitting clusters into cards
   is the main thing left for real hands, which often overlap.
 - The camera cannot see splits or doubles, so the player plays a single hand, and the third card
-  after "Dobla" counts as a hit.
+  after "Double down" counts as a hit.
 - Tested end to end on the 2026-11-18 recordings (`--no-lock`, embedding recogniser): cards are
   dealt by zone, the advice is spoken and the count follows. The real test is the
   52-card session and a live round with the lock.

@@ -101,14 +101,14 @@ def test_read_times_out_without_frames(bridge):
 
 def test_say_sends_a_command(bridge, iphone):
     _wait_until(lambda: bridge.connected)
-    assert bridge.say("Pide carta")
+    assert bridge.say("Hit")
     kind, payload = _read_message(iphone)
     assert kind == COMMAND
-    assert json.loads(payload) == {"type": "say", "text": "Pide carta", "lang": "es-ES"}
+    assert json.loads(payload) == {"type": "say", "text": "Hit", "lang": "en-US"}
 
 
 def test_say_without_iphone_returns_false(bridge):
-    assert not bridge.say("nadie escucha")
+    assert not bridge.say("nobody listening")
 
 
 def test_reconnect_after_disconnect(bridge, iphone):
@@ -143,7 +143,7 @@ def test_new_connection_replaces_a_dead_one(bridge, iphone):
         frame = bridge.read()
         assert frame is not None and frame.name == "2000"
         _wait_until(lambda: bridge.connected)
-        assert bridge.say("sigo aqui")
+        assert bridge.say("still here")
         kind, _ = _read_message(again)
         assert kind == COMMAND
     finally:

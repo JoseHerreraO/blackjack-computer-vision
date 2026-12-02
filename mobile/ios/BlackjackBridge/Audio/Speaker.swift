@@ -17,7 +17,7 @@ import Observation
 @MainActor
 @Observable
 final class Speaker: NSObject {
-    static let defaultLanguage = "es-ES"
+    static let defaultLanguage = "en-US"
 
     private(set) var isSpeaking = false
     /// Current audio output, e.g. "Ray-Ban Meta (BluetoothA2DPOutput)".
@@ -33,7 +33,7 @@ final class Speaker: NSObject {
         synthesizer.delegate = self
     }
 
-    /// Speaks `text` in `language` (BCP 47, e.g. "es-ES"), interrupting any phrase in progress.
+    /// Speaks `text` in `language` (BCP 47, e.g. "en-US"), interrupting any phrase in progress.
     func say(_ text: String, language: String?) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
@@ -55,7 +55,7 @@ final class Speaker: NSObject {
 
     /// Plays a short phrase to check the sound reaches the glasses without the PC.
     func test() {
-        say("Prueba de voz. Pide carta.", language: Self.defaultLanguage)
+        say("Voice test. Hit.", language: Self.defaultLanguage)
     }
 
     private func prepareSession() {

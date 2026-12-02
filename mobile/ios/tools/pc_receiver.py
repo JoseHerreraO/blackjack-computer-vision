@@ -18,7 +18,7 @@ git ignores. For the glasses calibration record into data/calibration/glasses_hi
 pass that folder to scripts/calibrate.py.
 
 Terminal commands (sent as COMMAND messages):
-    say <text>      {"type": "say", "text": ..., "lang": "es-ES"}
+    say <text>      {"type": "say", "text": ..., "lang": "en-US"}
     status <text>   {"type": "status", "text": ...}
 
 Wire format (see mobile/ios/BlackjackBridge/Networking/BridgeProtocol.swift):
@@ -253,7 +253,7 @@ def read_terminal(receiver: Receiver) -> None:
     for line in sys.stdin:
         verb, _, text = line.strip().partition(" ")
         if verb == "say" and text:
-            receiver.send_command({"type": "say", "text": text, "lang": "es-ES"})
+            receiver.send_command({"type": "say", "text": text, "lang": "en-US"})
         elif verb == "status" and text:
             receiver.send_command({"type": "status", "text": text})
         elif verb:

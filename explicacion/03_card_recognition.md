@@ -19,8 +19,8 @@ Checking them found two problems.
   rectified with the axes swapped has its content stretched the other way, so turning it by 90° and
   resizing it back to 200×300 gives a correct card. They were found by asking the embedding model
   whether the crop or its 90° rotation looked more like the labelled card.
-- **38 crops were not cards** (hands, the wooden table, a fanned hand). They were moved to
-  `data/cards_rejected/` after checking each one by eye.
+- **38 crops were not cards** (hands, the wooden table, a fanned hand). They were set aside
+  after checking each one by eye.
 
 The result is **2,091 clean crops**, 18 to 60 per card, in `data/cards/` (the original is kept in
 `data/cards_raw/`). A sheet with one crop per card confirmed that every label is right and every card

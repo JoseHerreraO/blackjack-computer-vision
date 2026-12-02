@@ -80,7 +80,7 @@ def table_state(table: Table | None) -> dict[str, object] | None:
         "round": table.rounds_played + 1,
         "dealer": {**hand_state(round_.dealer), "hole": table.hole_card_visible},
         "hands": [hand_state(hand, active=i == active) for i, hand in enumerate(round_.hands)],
-        "advice": None if advice is None else {"action": advice.value, "label": advice.spanish},
+        "advice": None if advice is None else {"action": advice.value, "label": advice.label},
         "results": list(table.last_results),
         "rules": {
             "dealer_hits_soft_17": table.rules.dealer_hits_soft_17,

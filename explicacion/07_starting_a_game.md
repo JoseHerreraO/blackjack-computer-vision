@@ -9,7 +9,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-pip install -e ".[yolo]"                     # makes blackjack_vision importable and adds PyTorch
+pip install -e ".[dl]"                       # makes blackjack_vision importable and adds PyTorch
 python scripts/download_card_recognizer.py   # embedding recogniser, pinned and SHA-256 checked
 ```
 
@@ -52,7 +52,7 @@ Then, in the BJ Bridge app with the glasses on:
 ## Playing
 
 1. **Unlock.** Show the four aces one at a time in the secret order, taking each away before the
-   next one. The HUD goes from `LOCKED ....` to `UNLOCKED` and the glasses say "Desbloqueado".
+   next one. The HUD goes from `LOCKED ....` to `UNLOCKED` and the glasses say "Unlocked".
 2. **Sit as when playing.** The dealer's cards go on the far half of the image and the player's on
    the near half (the dashed line on the HUD).
 3. **Deal.** Each card shows `?` for a third of a second and then its name. With two player cards

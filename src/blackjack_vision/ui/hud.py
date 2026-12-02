@@ -149,7 +149,7 @@ def _draw_panel(view: np.ndarray, table: Table, s: float, thick: int) -> None:
     if advice is not None:
         _text(
             view,
-            advice.spanish.upper(),
+            advice.label.upper(),
             (x, top + int(3.4 * line)),
             1.1 * s,
             (0, 255, 255),

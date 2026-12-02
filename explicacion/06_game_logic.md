@@ -15,8 +15,8 @@ that round.
 | Finished | The dealer stands on 17 (S17 by default) or busts. `results()` gives the outcome and the payout |
 
 Basic strategy uses the usual tables for hard totals, soft totals and pairs, with 6 decks, dealer
-stands on soft 17, double after split and 3:2 for a blackjack. The actions are said in Spanish
-("Pide carta", "Plántate", "Dobla", "Separa", "Ríndete").
+stands on soft 17, double after split and 3:2 for a blackjack. The actions are said in English
+("Hit", "Stand", "Double down", "Split", "Surrender").
 
 The **Hi-Lo** count (`blackjack/shoe.py`) adds +1 for 2 to 6, 0 for 7 to 9 and −1 for tens and aces, divides the
 running count by the decks left to get the true count, estimates the player's edge and suggests a
@@ -40,8 +40,8 @@ bet (one unit until the count is favourable, then the true count minus one).
   Tema 2). Our teal mat has a hue of about 87 and covers at least 10 % of the frame when looking at
   the table and at most 3.4 % elsewhere, so 8 % is the threshold. With the head turned away the round
   waits for the cards to come back. The count always carries over, and a key resets it for a new shoe.
-- **Advice.** The recommendation is queued as speech only when it changes, and the result when the
-  round ends ("Ganas", "Pierdes", "Empate", "Blackjack"). The count goes to the phone as a status
+- **Advice.** The recommendation is queued as speech when it changes or the player gets a new card (so two hits in a row are both spoken), and the result when the
+  round ends ("You win", "You lose", "Push", "Blackjack"). The count goes to the phone as a status
   line, only when it changes.
 
 The three cases about found cards and empty views were found in José Herrera's review of #25 and are tests
@@ -50,7 +50,7 @@ now.
 ## Limits
 
 The camera cannot see a split or a double. The player is followed as a single hand, and the third
-card after "Dobla" counts as a normal hit, which still gives the right total and result for that
+card after "Double down" counts as a normal hit, which still gives the right total and result for that
 hand.
 
 See also `docs/assistant.md`.

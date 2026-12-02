@@ -61,7 +61,7 @@ def test_table_state_has_hands_advice_count_and_shoe():
     assert [c["code"] for c in state["dealer"]["cards"]] == ["6H"]
     assert [c["code"] for c in state["hands"][0]["cards"]] == ["TS", "6C"]
     assert state["hands"][0]["total"] == 16 and state["hands"][0]["active"]
-    assert state["advice"] == {"action": "stand", "label": "Plántate"}  # 16 against a 6
+    assert state["advice"] == {"action": "stand", "label": "Stand"}  # 16 against a 6
     assert state["count"]["running"] == 1 and state["count"]["seen"] == 3
     shoe = {s["value"]: s for s in state["shoe"]}
     assert shoe[10] == {"value": 10, "left": 95, "full": 96}
@@ -76,11 +76,11 @@ def test_server_serves_page_state_and_commands(dashboard):
     assert "<title>Blackjack Vision</title>" in page
 
     dashboard.publish_state(Table(), fps=14.6, locked=True, lock_progress=2, lock_length=4)
-    dashboard.log("Desbloqueado", "say")
+    dashboard.log("Unlocked", "say")
     state = json.loads(_get(dashboard, "/state").read())
     assert state["locked"] and state["table"] is None  # nothing about the table while locked
     assert state["lock"] == {"enabled": True, "progress": 2, "length": 4}
-    assert state["fps"] == 14.6 and state["log"][-1]["text"] == "Desbloqueado"
+    assert state["fps"] == 14.6 and state["log"][-1]["text"] == "Unlocked"
 
     for name in ("new_round", "pause"):
         request = urllib.request.Request(
@@ -193,8 +193,8 @@ def test_run_feeds_the_dashboard(tmp_path):
     hand = snapshot["table"]["hands"][0]
     assert [card["code"] for card in hand["cards"]] == ["9H"]
     log = [line["text"] for line in snapshot["log"]]
-    assert "Nuevo sabot" in log and "9H to the player" in log
-    assert "Bloqueado" not in log  # "lock" does nothing without the lock
+    assert "New shoe" in log and "9H to the player" in log
+    assert "Locked" not in log  # "lock" does nothing without the lock
     assert snapshot["lock"]["enabled"] is False and not snapshot["locked"]
 
 

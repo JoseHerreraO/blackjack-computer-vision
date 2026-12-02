@@ -89,8 +89,8 @@ On the PC, start a receiver first:
 ```bash
 # Test receiver: shows the video, prints HELLO/LOG, s = save frame, r = record, q = quit
 python mobile/ios/tools/pc_receiver.py            # --every 5 keeps 1 frame out of 5
-# Or the pipeline source (see docs/card_detection.md once merged)
-python scripts/detect_cards.py --source bridge
+# Or the whole assistant
+python scripts/run.py --source bridge
 ```
 
 `pc_receiver.py` prints every address of the PC and saves frames, untouched, to
@@ -108,7 +108,7 @@ The address field can only be edited while disconnected.
 
 ### Voice
 
-A `say` command is spoken with `AVSpeechSynthesizer` in the language it gives (`es-ES` by
+A `say` command is spoken with `AVSpeechSynthesizer` in the language it gives (`en-US` by
 default). The audio session is `.playback` with the `.spokenAudio` mode, so the speech goes to the
 active Bluetooth output, which is the glasses' speakers whenever they are connected, and other
 audio is lowered while it plays. A new phrase interrupts the one being spoken, because only the
@@ -117,7 +117,7 @@ latest advice matters. Every phrase is logged together with the output it went t
 PC. A `status` command only updates **Status → PC status**.
 
 From the PC: type `say pide carta` in the terminal of `pc_receiver.py`, or call
-`BridgeSource.say("Pide carta")` in the pipeline.
+`BridgeSource.say("Hit")` in the pipeline.
 
 ## 6. Protocol (iPhone ↔ PC contract)
 
@@ -132,7 +132,7 @@ side without the other.
 | `0x01` HELLO | iPhone → PC | JSON `{"device","width","height","fps","jpeg_quality","app_version"}`, sent on connect and whenever the resolution or fps changes |
 | `0x02` FRAME | iPhone → PC | int64 big-endian capture time (ms since epoch) + JPEG (quality 0.8), not rotated, cropped or scaled |
 | `0x03` LOG | iPhone → PC | UTF-8 text, one log line |
-| `0x10` COMMAND | PC → iPhone | JSON `{"type":"say","text":"...","lang":"es-ES"}` or `{"type":"status","text":"..."}` |
+| `0x10` COMMAND | PC → iPhone | JSON `{"type":"say","text":"...","lang":"en-US"}` or `{"type":"status","text":"..."}` |
 
 Frames are **latest only**. The app keeps at most one frame in flight and replaces any newer one
 that is waiting, so old frames are dropped instead of queued and the PC never falls behind. DAT

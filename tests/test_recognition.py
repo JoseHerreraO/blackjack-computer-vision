@@ -15,7 +15,6 @@ from blackjack_vision.vision_classic.features import (
 from blackjack_vision.vision_classic.recognition import (
     CardRecognizer,
     RecognizerConfig,
-    TemporalVoter,
     card_colour,
     load_dataset,
     picture_box,
@@ -154,21 +153,6 @@ def test_spatial_pyramid_places_words_in_their_cell():
     assert level2[0].tolist() == [0.5, 0.0]
     assert level2[3].tolist() == [0.0, 0.5]
     assert level2[1:3].sum() == 0
-
-
-def test_temporal_voter_follows_the_majority():
-    voter = TemporalVoter(window=3)
-    assert voter.vote("a") is None
-    assert voter.add("a", "7H") == ("7H", 1.0)
-    voter.add("a", "1H")
-    assert voter.add("a", "7H") == ("7H", pytest.approx(2 / 3))
-    voter.add("a", "TH")
-    voter.add("a", "TH")  # the window only keeps the last three: 7H, TH, TH
-    assert voter.vote("a") == ("TH", pytest.approx(2 / 3))
-    voter.forget("a")
-    assert voter.vote("a") is None
-    with pytest.raises(ValueError):
-        TemporalVoter(window=0)
 
 
 def test_load_dataset_reads_card_folders(tmp_path):

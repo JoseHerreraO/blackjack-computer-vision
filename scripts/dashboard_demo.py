@@ -131,7 +131,7 @@ class Demo:
         if len(self.shoe) < 15:
             self.shoe = new_shoe(self.args.decks, self.rng)
             self.table.reset(reshuffle=True)
-            self.dashboard.log("Sabot nuevo: cuenta a 0")
+            self.dashboard.log("New shoe: count reset to 0")
         return self.shoe.pop()
 
     def place(self, card: Card | None, dealer: bool, shown: Card | None = None) -> DemoCard:
@@ -162,7 +162,7 @@ class Demo:
             self.cards.clear()
             yield from self.hold(0.5)
         self.locked = False
-        self.dashboard.log("Desbloqueado", "say")
+        self.dashboard.log("Unlocked", "say")
 
     def round(self) -> Iterator[None]:
         table = self.table
@@ -225,13 +225,13 @@ class Demo:
         if name == "new_shoe":
             self.shoe = new_shoe(self.args.decks, self.rng)
             self.table.reset(reshuffle=True)
-            self.dashboard.log("Nuevo sabot")
+            self.dashboard.log("New shoe")
         elif name == "new_round":
             self.table.reset()
-            self.dashboard.log("Nueva ronda")
+            self.dashboard.log("New round")
         elif name == "lock":
             self.locked = True
-            self.dashboard.log("Bloqueado")
+            self.dashboard.log("Locked")
         self.restart = True
 
     # Frame --------------------------------------------------------------------------------------

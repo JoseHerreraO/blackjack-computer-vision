@@ -50,8 +50,8 @@ from blackjack_vision.detection_tracking.card_detector import (
     _portrait,
     _stretch,
 )
+from blackjack_vision.detection_tracking.detection import Detection
 from blackjack_vision.detection_tracking.tracker import CardTracker
-from blackjack_vision.detection_tracking.yolo_detector import Detection
 from blackjack_vision.vision_classic.camera_motion import CameraMotion, apply_motion
 from blackjack_vision.vision_classic.card_back import is_card_back
 from blackjack_vision.vision_classic.mat import mat_mask

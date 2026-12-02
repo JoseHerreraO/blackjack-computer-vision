@@ -5,7 +5,7 @@
 2. **Unlocked**: every frame goes through the card pipeline (classical detector, tracker and one
    fused recognition per card). Each newly recognised card is dealt to the dealer or the player by
    its zone (``--dealer-line``), the round follows the cards, and the basic-strategy advice is
-   spoken through the glasses ("Pide carta", "Plántate"...) and drawn on the HUD with the Hi-Lo
+   spoken through the glasses ("Hit", "Stand"...) and drawn on the HUD with the Hi-Lo
    count and the suggested bet. The FPS are always drawn on the video.
 
 Examples::
@@ -269,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
             ("new_round", "new_shoe", "lock") if security is not None else ("new_round", "new_shoe")
         )
         if dashboard is not None and command in logged:
-            label = {"new_round": "Nueva ronda", "new_shoe": "Nuevo sabot", "lock": "Bloqueado"}
+            label = {"new_round": "New round", "new_shoe": "New shoe", "lock": "Locked"}
             dashboard.log(label[command])
         return True
 
@@ -302,7 +302,7 @@ def main(argv: list[str] | None = None) -> int:
                             ranks = [p.rank for p in classic.predict_many(crops)]
                         event, _ = system.update(crops, frame.timestamp, ranks)
                         if event is DecoderEvent.UNLOCKED:
-                            feedback.say("Desbloqueado")
+                            feedback.say("Unlocked")
                             logger.info("Unlocked: waiting for the table to be cleared")
                             clearing, empty_frames = True, 0
                         elif event in (DecoderEvent.WRONG, DecoderEvent.TIMEOUT):
@@ -320,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
                             pipeline.reset()
                             logger.info("Table cleared: the game starts")
                         cards = [LockCard(i, card.corners) for i, card in enumerate(detected)]
-                        hud = draw_hud(image, cards, fps, lock_text="UNLOCKED  retira las cartas")
+                        hud = draw_hud(image, cards, fps, lock_text="UNLOCKED  remove the cards")
                         web_view = hud
                     else:
                         result = pipeline.process(image)

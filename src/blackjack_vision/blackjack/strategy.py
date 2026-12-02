@@ -45,14 +45,14 @@ class Action(str, Enum):
     SURRENDER = "surrender"
 
     @property
-    def spanish(self) -> str:
-        """Short Spanish label for the HUD and the voice feedback."""
+    def label(self) -> str:
+        """Short English label for the HUD and the voice feedback."""
         return {
-            Action.HIT: "Pide carta",
-            Action.STAND: "Plántate",
-            Action.DOUBLE: "Dobla",
-            Action.SPLIT: "Separa",
-            Action.SURRENDER: "Ríndete",
+            Action.HIT: "Hit",
+            Action.STAND: "Stand",
+            Action.DOUBLE: "Double down",
+            Action.SPLIT: "Split",
+            Action.SURRENDER: "Surrender",
         }[self]
 
 

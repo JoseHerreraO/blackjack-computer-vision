@@ -2,7 +2,7 @@
 
 Finding the cards is done with classical vision (`detection_tracking/card_detector.py`). It gives
 the **four corners of every card**, which the homography needs to straighten the card before it is
-recognised. YOLO was tried as well and is kept only as a comparison, for the reasons below.
+recognised. YOLO was tried as well and dropped, for the reasons below.
 
 ## The classical detector
 
@@ -92,7 +92,5 @@ found every card at 46 ms per frame, but also boxed the laptop (0.91) and the ph
 gives axis-aligned boxes, without the four corners needed to straighten a card.
 
 So detection stays classical. It needs no training, gives the corners, does not fire on other
-objects and is the technique of the syllabus. The YOLO code (`detection_tracking/yolo_detector.py`,
-`scripts/detect_cards.py`) remains for the comparison in the report.
-
-See also `docs/card_detection.md` (YOLO details).
+objects and is the technique of the syllabus. The YOLO code was removed once the comparison was
+done; its results are in `09_results.md`.
