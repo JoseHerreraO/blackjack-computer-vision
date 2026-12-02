@@ -1,122 +1,267 @@
 # Blackjack Computer Vision 🃏🕶️
 
-Blackjack assistant built on **classical computer vision**. The player wears **Meta glasses** whose camera captures the table from a first-person view. A phone receives the video from the glasses through Meta's SDK (Wearables Device Access Toolkit) and forwards it over the local network to a computer, where all the analysis happens. The computer recognises the player's and the dealer's cards, recommends the optimal move according to basic strategy (hit, stand, double down or split) and shows it in a HUD over the video, together with the Hi-Lo count, the cards left in the shoe and a decision history.
+A Blackjack assistant that sees the table through a pair of **Ray-Ban Meta glasses**. The player
+wears the glasses, an iPhone forwards their video to a laptop, and the laptop finds and names every
+card with **classical computer vision**, follows the round and speaks the basic-strategy advice
+("Hit", "Stand", "Double down"...) back through the glasses' speakers. It also keeps the Hi-Lo
+count, shows everything on a HUD and a web dashboard, and stays **locked until four aces are shown
+in a secret suit order**.
 
-Before it can be used, the assistant has to be unlocked by showing the camera **four aces in a secret suit order**.
-
-Final project for *Computer Vision I*, 3rd year of Mathematical Engineering, Universidad Pontificia Comillas ICAI (2026/27).
+Final project for *Computer Vision I*, 3rd year of Mathematical Engineering, Universidad Pontificia
+Comillas ICAI (2026/27).
 
 **Authors.** José De Oña · José Herrera (Group A)
 
-> 🚧 **Status.** The repository contains the package structure, tests and CI. The modules are under development (see [Schedule](#schedule)).
-
 ---
 
-## Architecture
+## Contents
+
+- [How it works](#how-it-works)
+- [Results](#results)
+- [Repository structure](#repository-structure)
+- [Installation](#installation)
+- [Playing a game](#playing-a-game)
+- [Other tools](#other-tools)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Who did what](#who-did-what)
+- [License](#license)
+
+## How it works
 
 ```
-┌──────────────┐   Bluetooth (Meta SDK)    ┌──────────────┐   Local Wi-Fi (frames)  ┌───────────────────────┐
-│ Meta glasses │ ────────────────────────► │  Phone app   │ ──────────────────────► │   Computer (Python)   │
-│   (camera)   │                           │ Android/iOS  │                         │    Frame receiver     │
-└──────────────┘                           └──────────────┘                         └───────────┬───────────┘
-                                                                                                │
-[Offline calibration] ──► K, distortion coefficients, RMS                                       │
-                                   │                                                            ▼
-                                   └──────────► Distortion correction (remap) ──► Card detector
-                                                                                        │
-   ┌──────────────── SECURITY SYSTEM ───────────────────────────────────────────────────┴───┐
-   │  Ace suit detector ──► Sequence decoder (4)                                            │
-   └───────────────────────────────┬────────────────────────────────────────────────────────┘
-                                   │ access granted
-   ┌──────────────── PROPOSED SYSTEM ───────────────────────────────────────────────────────┐
-   │  Tracker (cards + chips) ──► Rank/suit recognition                                     │
-   │  ──► Round logic ──► Basic strategy + Hi-Lo                                            │
-   │  ──► Video output (HUD + FPS)                                                          │
-   └────────────────────────────────────────────────────────────────────────────────────────┘
+Ray-Ban Meta ──Bluetooth (Meta DAT)──► iPhone, BJ Bridge app ──Wi-Fi, TCP 5050──► Laptop (Python, OpenCV)
+     ▲                                                                                │
+     └────────────────────── spoken advice ("say" commands) ◄─────────────────────────┤
+                                                                                      ▼
+                                               LOCKED until four aces in the secret order
+                                                                                      │
+                                                                                      ▼
+                     classical card detector ──► Kalman tracker ──► one recognition per card
+                                                                                      │
+                                                                                      ▼
+            table zones (dealer / player) ──► round, basic strategy, Hi-Lo ──► voice, HUD, dashboard
 ```
 
-The phone does no vision processing at all. It only acts as a bridge between the glasses and the computer, which runs the whole pipeline in Python with OpenCV.
+The phone does no vision at all. It only bridges the glasses and the laptop, which runs the whole
+pipeline on the CPU.
 
-| Module | Technique |
+### 1. Glasses → iPhone → laptop
+
+**BJ Bridge** (`mobile/ios/`) is a SwiftUI app that receives the glasses' camera with Meta's
+Wearables Device Access Toolkit and sends every JPEG frame to the laptop over a small TCP protocol
+on port 5050. The laptop sends back `say` commands, which the app speaks in English with
+`AVSpeechSynthesizer`, and the audio comes out of the glasses. Nobody in the team has a Mac, so the
+app is built unsigned on a macOS runner of GitHub Actions (`.github/workflows/ios.yml`, with the
+project generated by XcodeGen) and installed from Windows with Sideloadly. The stream runs at
+720×1280 and 15 fps on the laptop's 5 GHz hotspot.
+
+### 2. Finding the cards
+
+The detector (`detection_tracking/card_detector.py`) is classical. It thresholds a "whiteness"
+channel with Otsu, cleans it with morphology, keeps the external contours that reduce to a
+quadrilateral with `approxPolyDP`, refines the four corners and straightens each card to 200×300 px
+with a homography. The glasses look at the table at an angle, which squashes every card vertically,
+so the detector estimates that squash in every frame and corrects the aspect-ratio check with it.
+That doubled the cards found (from 5.6 to 11.8 of 12 per frame). Cards that touch each other are
+split apart, and anything off the mat is ignored, so the laptop or the ceiling do not produce
+phantom cards.
+
+YOLO was tried and dropped. The pretrained models either missed the cards at our resolution or
+gave boxes without the four corners the homography needs (see `explicacion/02_card_detection.md`).
+
+### 3. Real time and tracking
+
+Only cheap work happens on every frame. A Kalman filter per card and the Hungarian algorithm on IoU
+give each card a stable ID, and the camera motion between frames (optical flow with a RANSAC
+similarity) is applied to the tracks first, so they follow a head turn instead of losing their
+cards. Each card is recognised **once**, from its three sharpest views (variance of the Laplacian)
+aligned and averaged, about a third of a second after it appears. That is the moment the card is
+dealt and counted.
+
+### 4. Naming the cards
+
+Three recognisers exist, and the **hybrid** one is the default.
+
+| Recogniser | How it works |
 |---|---|
-| Capture | Meta glasses camera through the Wearables Device Access Toolkit (up to 720p at 30 FPS, limited by Bluetooth bandwidth). The phone app forwards the frames to the computer over the local network. Fallback with a fixed overhead webcam plugged into the computer |
-| Calibration | Chessboard photographed with the glasses themselves at the stream resolution. `findChessboardCorners` + `cornerSubPix` + `calibrateCamera` (offline). Precomputed `initUndistortRectifyMap` maps |
-| Card detection | Otsu / HSV, morphology, `findContours`, `approxPolyDP` (4 vertices, aspect ratio ≈ 1.4), homography to 200×300 |
-| Security | Suit of the ace's central pip by colour (HSV) and shape (Hu moments). Decoder for 4 patterns with reset on error, timeout or key press |
-| Recognition | Bag of visual words. SIFT on the rectified card, K-Means vocabulary, histogram + SVM (χ² kernel). Suit colour filter and temporal voting over N frames |
-| Tracker | IDs by centroid association + Kalman filter (cards), CamShift (chips) |
-| Game | Round state machine and basic strategy tables (hard, soft, pairs) |
-| Extensions | Hi-Lo (running and true count, edge, bet sizing), shoe histogram, CSV log, vocabulary/kernel study and BoW vs. template matching comparison |
+| Classical | Rank from dense RootSIFT, a K-Means vocabulary, a spatial-pyramid bag of words and a χ² SVM. Suit from the share of red ink (HSV) and template matching (NCC) of the index symbol |
+| Embedding | A pretrained EfficientNet-B0 embedder compared with a reference database of the 52 cards |
+| **Hybrid** | Rank from the classical recogniser, suit from the embedding |
 
-### What a first-person camera changes
+### 5. The four-aces lock
 
-The camera is no longer fixed above the table but on the player's head, so the image moves and its perspective changes. Each card's homography corrects its perspective individually, but the tracker has to tolerate camera motion between frames and not only the motion of the cards. Input resolution and FPS are limited by the glasses stream, which also lowers them automatically when the Bluetooth link is tight. Calibration has to be done with images captured by the glasses at the final stream resolution, because changing the resolution invalidates the intrinsic matrix.
+Until it is unlocked the assistant gives no advice and only shows the progress. An ace is a card
+whose body has exactly one pip (Otsu and connected components), and its suit comes from colour and
+template matching. An ace counts after five consecutive frames, a wrong one starts over, and the
+secret comes from the `BJ_SECRET` environment variable so it never shows on screen.
 
-### Fallback with a fixed overhead camera
+### 6. The game
 
-As a fallback, the system also works with a webcam (or a phone) fixed overhead above the table and plugged directly into the computer. In this mode the glasses → phone bridge is skipped and the rest of the pipeline is identical, so only the frame source changes. It is useful for developing and testing without the glasses, and for the demo if the Bluetooth stream fails or drops in quality. With a fixed camera the tracker has an easier job, because only the cards and chips move. Each camera is calibrated separately and its parameters are stored in `data/calibration/`, with different files for the glasses and for the webcam.
+Cards in the far part of the image are the dealer's and cards in the near part are the player's.
+The line between the zones follows the far edge of the mat, so it moves with the head. The round
+follows the cards (hole card, dealer's turn, result), the basic-strategy table gives the advice and
+it is spoken whenever it changes or the player gets a new card. The Hi-Lo running and true count,
+the suggested bet and what is left in the shoe carry over from one round to the next.
+
+### 7. What the player sees and hears
+
+- **Voice** through the glasses, with the advice and the result ("You win", "Push"...).
+- **HUD** over the video on the laptop, with the cards, the zones, the advice and the FPS.
+- **Web dashboard** on `http://localhost:8000` (`--web`), with the video, the table drawn as
+  cards, the advice, the count, the shoe and the voice log, plus buttons for new round, new shoe,
+  pause and lock.
+
+## Results
+
+All measured on real glasses footage on a laptop without a GPU. The full tables, with their sources,
+are in `explicacion/09_results.md`.
+
+| What | Result |
+|---|---|
+| Stream | 720×1280 at a steady 15 fps on the 5 GHz hotspot |
+| Detection, 12 cards on the mat | 11.8 cards per frame (5.6 before the foreshortening correction) |
+| Recognition, 523 held-out crops | Hybrid **97.3 %** of cards right (rank 99.2 %, suit 98.2 %), against 81.1 % classical and 95.2 % embedding |
+| Pipeline | 54 ms per frame at 720×1280 (about 18 fps) |
+| Tracking | 16 track IDs with camera-motion compensation against 26 without, for 12 to 13 cards over 424 frames |
+| Security | 14 of 14 aces found, 0 of 157 non-aces taken as aces |
+| Calibration | RMS 0.329 px in photo mode, with almost no distortion, so it is not applied live |
 
 ## Repository structure
 
 ```
 .
 ├── src/blackjack_vision/
-│   ├── capture/              # Frame sources: webcam, video files, image folders, glasses stream
-│   ├── calibration/          # Chessboard calibration, camera model and undistortion (Tema 2)
-│   ├── detection_tracking/   # Card and hand detection, multi-object tracking (Tema 5)
-│   ├── vision_classic/       # Vertex refinement, homography rectification, rank/suit recognition
-│   ├── security/             # Ace-sequence unlock: pattern detector + sequence decoder
-│   ├── blackjack/            # Cards, hands, basic strategy, Hi-Lo count and round state machine
-│   └── ui/                   # HUD on the PC and feedback to the glasses
-├── scripts/                  # Command-line entry points (calibration, previews, live assistant)
-├── tests/                    # pytest tests (synthetic data, no hardware needed)
-├── docs/                     # Technical guides and design notes
-├── data/
-│   ├── calibration/          # Camera models (JSON) and calibration captures
-│   └── samples/              # Test photos and videos (not committed)
-├── .github/                  # CI (ruff + pytest) and pull request template
+│   ├── capture/              # Frame sources (webcam, video, image folder) and the iPhone bridge
+│   ├── calibration/          # Chessboard calibration, camera model and undistortion
+│   ├── detection_tracking/   # Card detector, Kalman tracker and the real-time pipeline
+│   ├── vision_classic/       # Rectification, sharpness, camera motion, mat, classical recogniser
+│   ├── vision_dl/            # Embedding and hybrid recognisers (PyTorch)
+│   ├── security/             # Four-aces lock
+│   ├── blackjack/            # Cards, hands, shoe and Hi-Lo, basic strategy, round, live table
+│   └── ui/                   # HUD and web dashboard
+├── scripts/                  # Command-line tools (see below)
+├── mobile/ios/               # BJ Bridge iOS app (XcodeGen project) and a test receiver for the PC
+├── notebooks/                # Camera calibration notebook
+├── tests/                    # pytest tests with synthetic scenes and real crops, no hardware needed
+├── docs/                     # Short technical reference for each module
+├── explicacion/              # The whole project explained step by step, with every result
+├── data/calibration/         # Camera models (JSON)
+├── .github/                  # CI (ruff + pytest) and the iOS build
 ├── pyproject.toml
 └── requirements.txt
 ```
 
-The computer-side frame receiver and the phone app that uses Meta's SDK are still to be added.
+Recordings, the card dataset and the models are kept out of git (`data/samples/`, `data/cards/`,
+`data/models/`, `models/`, `outputs/`).
 
-## Installation and usage
+## Installation
+
+Python 3.10 or newer. On a laptop without an NVIDIA GPU, install the CPU build of PyTorch first.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate          # Windows  (on Linux/macOS: source .venv/bin/activate)
+.venv\Scripts\activate                       # Linux/macOS: source .venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
-pip install -e .                # makes blackjack_vision importable from scripts/
+pip install -e ".[dl]"                       # the package plus PyTorch for the embedding recogniser
+python scripts/download_card_recognizer.py   # embedding model, pinned and checked by SHA-256
 ```
+
+The classical recogniser is trained on your own deck, recorded through the glasses.
 
 ```bash
-python scripts/calibrate.py --source <video|folder|camera> --name glasses_high   # see docs/calibration.md
-python scripts/run.py           # real-time assistant
+python scripts/capture_cards.py --source bridge --deck --auto-every 5
+python scripts/train_recognizer.py --data data/cards --out data/models/recognizer.joblib
 ```
 
-Before opening a pull request, run the same checks as the CI.
+On the iPhone, install the latest `BlackjackBridge-<run>.ipa` from GitHub Actions with Sideloadly
+(it has to be installed again every 7 days), enable Developer Mode on the iPhone and in the Meta AI
+app, and approve BJ Bridge in Meta AI. The details are in `explicacion/01_phone_connection.md`.
+
+## Playing a game
+
+1. Turn on the Windows mobile hotspot on the **5 GHz band** and connect the iPhone to it.
+2. Choose the secret, for example `set BJ_SECRET=SHDC` (spades, hearts, diamonds, clubs).
+3. Start the assistant.
+
+   ```bash
+   python scripts/run.py --source bridge --web
+   ```
+
+4. In BJ Bridge, connect to `192.168.137.1:5050`, choose **720×1280 @ 15**, then tap **Start
+   session** and **Start stream**.
+5. Show the four aces one at a time in the secret order. The glasses say "Unlocked".
+6. Sit as when playing and deal. Each card shows `?` for a moment and then its name, and with two
+   player cards and the dealer's up card the advice is spoken.
+7. Collect the cards to start the next round. The count carries over.
+
+Useful options are `--no-lock` to skip the aces, `--recognizer classic|embedding|hybrid`,
+`--no-voice`, `--decks 6` and `--save outputs/demo.avi` to record the video with the HUD.
+
+| Key | Action |
+|---|---|
+| `q` / Esc | Quit |
+| space | Pause |
+| `r` | New round |
+| `n` | New shoe (count back to 0) |
+| `l` | Lock again |
+| `s` | Snapshot |
+
+The step-by-step guide, with a table of what to do when something goes wrong, is
+`explicacion/07_starting_a_game.md`.
+
+## Other tools
+
+| Script | What it does |
+|---|---|
+| `scripts/run.py` | The live assistant |
+| `scripts/dashboard_demo.py` | The web dashboard with simulated rounds, no glasses or models needed |
+| `scripts/track_cards.py` | Detection, tracking and recognition with the FPS on the video |
+| `scripts/preview_detection.py` | The card detector on any source, with its mask and rectified cards |
+| `scripts/unlock_demo.py` | The four-aces lock on its own |
+| `scripts/capture_cards.py` | Builds the card dataset |
+| `scripts/train_recognizer.py` | Trains the classical recogniser and reports its accuracy |
+| `scripts/study_recognition.py` | Recogniser study for the report (vocabulary, pyramid, kernel) |
+| `scripts/download_card_recognizer.py` | Downloads the embedding model |
+| `scripts/calibrate.py` | Calibrates a camera from chessboard views |
+| `scripts/preview_undistort.py` | Shows a source before and after undistortion |
+| `mobile/ios/tools/pc_receiver.py` | Test receiver for the iPhone app, which shows and records the stream |
+
+Every script takes a `--source`, which can be `bridge`, a webcam index, a video file or a folder of
+images, so everything can be tried on recordings without the glasses.
+
+## Development
+
+The same checks as the CI run before every pull request.
 
 ```bash
 ruff check .
 pytest
 ```
 
-## Hardware
+There are 435 tests. They use synthetic scenes and real card crops, so they need no glasses,
+camera or downloaded models. Work goes through pull requests from feature branches into `develop`,
+each one reviewed by the other author.
 
-Meta glasses supported by the Wearables Device Access Toolkit, an Android or iOS phone running the bridge app, a computer on the same Wi-Fi network, a standard 52-card deck, coloured chips and a plain-coloured table mat. The fallback also needs a webcam (or a phone) with a stand to mount it overhead above the table.
+## Documentation
 
-## Schedule
+- [`explicacion/`](explicacion/README.md) explains the whole project in nine documents, in the
+  order the data flows, with the decisions taken and every number measured.
+- [`docs/`](docs/) has the short reference for each module (bridge, calibration, pipeline,
+  recognition, security and the live assistant).
 
-| Dates | Tasks | Status |
-|---|---|---|
-| 4–7 Nov | Repository, camera capture and proposal | ✅ |
-| 8–14 Nov | Package structure and CI. Calibration, card detection and recognition | ⏳ |
-| 15–20 Nov | Glasses → phone → computer bridge app. Security system, round logic and basic strategy | ⏳ |
-| 21–26 Nov | Tracker, Hi-Lo, shoe, log, HUD and optimisation | ⏳ |
-| 27–30 Nov | Report, demo video and poster | ⏳ |
-| 2 Dec | Submission and presentation | ⏳ |
+## Who did what
+
+José Herrera built the classical core, that is the card detector and homography, the
+bag-of-words recogniser and suit templates, the round logic and strategy, the security system, the
+calibration notebook, the recogniser study and the web dashboard. José De Oña built the glasses bridge (iOS app, PC
+receiver and bridge source), the foreshortening correction of the detector, the tracker, the
+real-time pipeline with the embedding and hybrid recognisers, the live assistant with its table
+logic and HUD, and the evaluation on real footage.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The embedding model downloaded by `scripts/download_card_recognizer.py` comes from
+`irfanhossainsust/playing-card-detector` on Hugging Face under AGPL-3.0 and is not part of this
+repository.

@@ -226,7 +226,18 @@ data/samples/*
 *.avi
 outputs/
 
+# Downloaded detector weights (scripts/download_card_model.py), AGPL-3.0, not versioned
+models/
+
 # Calibration captures (only the JSON camera models are versioned)
 data/calibration/**
 !data/calibration/.gitkeep
 !data/calibration/*.json
+
+# Card dataset (rectified photos) and trained recognisers
+data/cards/
+data/models/
+
+# Second card recording (presentation room) and its rejected crops
+data/cards_sala/
+data/cards_sala_rejected/
