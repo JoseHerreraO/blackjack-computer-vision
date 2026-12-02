@@ -18,7 +18,7 @@ Example::
     with BridgeSource(port=5050) as source:
         for frame in source:
             ...
-            source.say("Pide carta")
+            source.say("Hit")
 """
 
 from __future__ import annotations
@@ -177,7 +177,7 @@ class BridgeSource(FrameSource):
             logger.warning("Could not send a command to the iPhone: %s", error)
             return False
 
-    def say(self, text: str, lang: str = "es-ES") -> bool:
+    def say(self, text: str, lang: str = "en-US") -> bool:
         """Have the iPhone speak ``text`` through the glasses."""
         return self.send_command({"type": "say", "text": text, "lang": lang})
 

@@ -192,11 +192,11 @@ def test_insurance_needs_a_high_count():
     assert take_insurance(3.0)
 
 
-def test_spanish_labels():
-    assert {action.spanish for action in Action} == {
-        "Pide carta",
-        "Plántate",
-        "Dobla",
-        "Separa",
-        "Ríndete",
+def test_english_labels():
+    assert {action.label for action in Action} == {
+        "Hit",
+        "Stand",
+        "Double down",
+        "Split",
+        "Surrender",
     }

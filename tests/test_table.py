@@ -53,7 +53,7 @@ def test_round_gives_advice_and_result():
     update = deal(table, *on_table)
     assert table.round.phase is Phase.PLAYER_TURN
     assert table.advice is Action.STAND  # hard 16 against a 6
-    assert update.speech == [Action.STAND.spanish]
+    assert update.speech == [Action.STAND.label]
 
     # The dealer turns the hole card (9) and draws a ten: 25, bust.
     hole = dealer("9S")
@@ -64,24 +64,24 @@ def test_round_gives_advice_and_result():
     on_table.append(draw)
     update = deal(table, draw, visible=on_table)
     assert table.round.phase is Phase.FINISHED
-    assert update.speech == ["Ganas"]
+    assert update.speech == ["You win"]
     assert table.last_results == ["win"]
 
 
 def test_advice_is_spoken_only_when_it_changes():
     table = Table()
     on_table = [player("5H"), dealer("TC"), player("6D")]  # 11 against a ten: double
-    assert deal(table, *on_table).speech == [Action.DOUBLE.spanish]
+    assert deal(table, *on_table).speech == [Action.DOUBLE.label]
     assert table.update(on_table, [], HEIGHT).speech == []  # same advice, silent
 
 
 def test_hitting_twice_speaks_the_advice_twice():
     table = Table()
     on_table = [player("2H"), dealer("TC"), player("3D")]  # 5 against a ten: hit
-    assert deal(table, *on_table).speech == [Action.HIT.spanish]
+    assert deal(table, *on_table).speech == [Action.HIT.label]
     card = player("4S")  # 9 against a ten: hit again
     on_table.append(card)
-    assert deal(table, card, visible=on_table).speech == [Action.HIT.spanish]
+    assert deal(table, card, visible=on_table).speech == [Action.HIT.label]
     assert table.update(on_table, [], HEIGHT).speech == []  # no new card, silent
 
 

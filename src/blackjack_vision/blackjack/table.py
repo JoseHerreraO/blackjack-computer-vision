@@ -27,11 +27,11 @@ What the table infers on its own:
   (``mat_in_view=False``) the round waits for the cards to come back. The shoe, and so the count,
   carries over.
 * **Advice.** Whenever the basic-strategy recommendation changes, or the player gets a new card,
-  it is queued as speech (Spanish, e.g. "Pide carta"), so hitting twice in a row is spoken twice.
+  it is queued as speech (English, e.g. "Hit"), so hitting twice in a row is spoken twice.
   When the round ends its result is spoken too.
 
 Limits: splits and doubles are not seen by the camera, so the player's hand is a single hand and a
-third card after "Dobla" counts as a normal hit. The result is still right for a single hand.
+third card after "Double down" counts as a normal hit. The result is still right for a single hand.
 """
 
 from __future__ import annotations
@@ -53,10 +53,10 @@ logger = logging.getLogger(__name__)
 
 OUTCOME_SPEECH = {
     Outcome.BLACKJACK: "Blackjack",
-    Outcome.WIN: "Ganas",
-    Outcome.PUSH: "Empate",
-    Outcome.LOSE: "Pierdes",
-    Outcome.SURRENDER: "Te has rendido",
+    Outcome.WIN: "You win",
+    Outcome.PUSH: "Push",
+    Outcome.LOSE: "You lose",
+    Outcome.SURRENDER: "You surrendered",
 }
 
 
@@ -358,12 +358,12 @@ class Table:
         )
 
     def _update_advice(self, update: TableUpdate) -> None:
-        # Keyed by the player's cards too: after "Pide carta" a new card may need the same
+        # Keyed by the player's cards too: after "Hit" a new card may need the same
         # advice again, and it has to be spoken again.
         advice = self.advice
         key = (advice, sum(len(hand) for hand in self.round.hands))
         if advice is not None and key != self._last_advice:
-            update.speech.append(advice.spanish)
+            update.speech.append(advice.label)
         self._last_advice = key
 
 

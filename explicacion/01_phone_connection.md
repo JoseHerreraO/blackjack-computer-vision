@@ -75,7 +75,7 @@ Every message is `[1 byte type][uint32 big-endian payload length][payload]`. It 
 | `0x01` HELLO | iPhone → PC | JSON with the device, width, height, fps, JPEG quality and app version. Sent on connect and when the resolution or fps change |
 | `0x02` FRAME | iPhone → PC | Capture time (int64 ms since epoch) and the JPEG (quality 0.8), not rotated, cropped or scaled |
 | `0x03` LOG | iPhone → PC | One line of the app's log, the only console we have without a Mac |
-| `0x10` COMMAND | PC → iPhone | `{"type":"say","text":...,"lang":"es-ES"}` or `{"type":"status","text":...}` |
+| `0x10` COMMAND | PC → iPhone | `{"type":"say","text":...,"lang":"en-US"}` or `{"type":"status","text":...}` |
 
 Frames are **latest only**. The phone keeps at most one frame in flight and replaces any newer one
 that is waiting, so a slow PC never builds up delay. On the PC `BridgeSource` does the same, so a

@@ -15,7 +15,7 @@
 //     0x03 LOG     UTF-8 text, one log line.
 //
 //   PC -> iPhone
-//     0x10 COMMAND JSON {"type":"say","text":"...","lang":"es-ES"} or
+//     0x10 COMMAND JSON {"type":"say","text":"...","lang":"en-US"} or
 //                  {"type":"status","text":"..."}.
 //
 
