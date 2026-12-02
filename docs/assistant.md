@@ -25,7 +25,7 @@ Keys: `q` quit, space pause, `r` new round, `n` new shoe (count to 0), `l` lock 
 2. **Unlocked**: `CardPipeline` (#23) detects, tracks and recognises each card once.
    `blackjack/table.py` deals every newly recognised card to the dealer or the player by its zone,
    and `Round` (#20) follows the round and gives the basic-strategy advice.
-3. **Feedback**: the advice is spoken through the glasses when it changes ("Pide carta",
+3. **Feedback**: the advice is spoken through the glasses when it changes or the player gets a new card ("Pide carta",
    "Plántate"...), and so is the result when the round ends ("Ganas", "Pierdes"...). The count goes
    to the app as a `status` line. With sources other than the bridge everything is only logged.
 4. **HUD** (`ui/hud.py`): FPS (always on), lock state, the dashed line between the zones, every

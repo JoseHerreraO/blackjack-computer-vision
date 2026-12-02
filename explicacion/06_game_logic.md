@@ -40,7 +40,7 @@ bet (one unit until the count is favourable, then the true count minus one).
   Tema 2). Our teal mat has a hue of about 87 and covers at least 10 % of the frame when looking at
   the table and at most 3.4 % elsewhere, so 8 % is the threshold. With the head turned away the round
   waits for the cards to come back. The count always carries over, and a key resets it for a new shoe.
-- **Advice.** The recommendation is queued as speech only when it changes, and the result when the
+- **Advice.** The recommendation is queued as speech when it changes or the player gets a new card (so two hits in a row are both spoken), and the result when the
   round ends ("Ganas", "Pierdes", "Empate", "Blackjack"). The count goes to the phone as a status
   line, only when it changes.
 

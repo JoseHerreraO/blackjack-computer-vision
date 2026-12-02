@@ -75,6 +75,16 @@ def test_advice_is_spoken_only_when_it_changes():
     assert table.update(on_table, [], HEIGHT).speech == []  # same advice, silent
 
 
+def test_hitting_twice_speaks_the_advice_twice():
+    table = Table()
+    on_table = [player("2H"), dealer("TC"), player("3D")]  # 5 against a ten: hit
+    assert deal(table, *on_table).speech == [Action.HIT.spanish]
+    card = player("4S")  # 9 against a ten: hit again
+    on_table.append(card)
+    assert deal(table, card, visible=on_table).speech == [Action.HIT.spanish]
+    assert table.update(on_table, [], HEIGHT).speech == []  # no new card, silent
+
+
 def test_count_carries_over_to_the_next_round():
     table = Table(clear_frames=3)
     deal(table, player("TH"), dealer("KC"), player("QD"))  # three high cards: RC -3
