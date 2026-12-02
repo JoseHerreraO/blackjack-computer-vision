@@ -90,4 +90,4 @@ distortion is almost zero (`k1 ≈ −0.016`).
 
 ## Tests
 
-About 380 automated tests (synthetic scenes and real crops) run on every pull request.
+435 automated tests (synthetic scenes and real crops) run on every pull request.
