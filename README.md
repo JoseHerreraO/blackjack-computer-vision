@@ -12,10 +12,16 @@ Comillas ICAI (2026/27).
 
 **Authors.** José De Oña · José Herrera (Group A)
 
+**Try the guided demo:** open [`demo/index.html`](demo/index.html) in a browser. It walks through
+the whole pipeline step by step with real frames from the glasses, from detection to the SVM and the
+tracker, and ends with a table where you deal the cards and see the advice and the Hi-Lo count
+change. It needs no install, no glasses and no server.
+
 ---
 
 ## Contents
 
+- [Guided demo](#guided-demo)
 - [How it works](#how-it-works)
 - [Results](#results)
 - [Repository structure](#repository-structure)
@@ -26,6 +32,32 @@ Comillas ICAI (2026/27).
 - [Documentation](#documentation)
 - [Who did what](#who-did-what)
 - [License](#license)
+
+## Guided demo
+
+`demo/` is a static web page in the style of an interactive product tour: a guide on the side
+explains each step while the stage shows it, and the visitor moves on at their own pace.
+
+| Step | What it shows |
+|---|---|
+| Acquisition | The 14 real glasses frames of `tests/data/merge_18nov`, cropped to the table |
+| Image processing | The detector's mask and the four corners of every card |
+| Geometry | The homography that straightens one card to 200×300 |
+| Features | Its dense SIFT grid, the visual word of each descriptor and the spatial pyramid |
+| Classification | The SVM and the recogniser results on the glasses dataset |
+| Tracking | The IDs that the real tracker gives the cards, frame by frame |
+| The game | A playable table with basic strategy, Hi-Lo count, next bet and bust chance |
+
+Nothing on the page is drawn by hand. `scripts/build_demo.py` runs the project's own detector,
+camera motion, tracker and bag-of-words code on the real frames and exports basic strategy straight
+from `blackjack/strategy.py` (a test checks the page's table against it on thousands of hands):
+
+```bash
+python scripts/build_demo.py                      # regenerate demo/data.js and demo/assets/
+python -m http.server --directory demo 8000       # or just open demo/index.html
+```
+
+The folder can be published as it is, for example with GitHub Pages.
 
 ## How it works
 
@@ -217,6 +249,7 @@ The step-by-step guide, with a table of what to do when something goes wrong, is
 |---|---|
 | `scripts/run.py` | The live assistant |
 | `scripts/dashboard_demo.py` | The web dashboard with simulated rounds, no glasses or models needed |
+| `scripts/build_demo.py` | Rebuilds the data of the guided web demo (`demo/`) from the real code |
 | `scripts/track_cards.py` | Detection, tracking and recognition with the FPS on the video |
 | `scripts/preview_detection.py` | The card detector on any source, with its mask and rectified cards |
 | `scripts/unlock_demo.py` | The four-aces lock on its own |
